@@ -1,0 +1,41 @@
+import streamlit as st
+import pdfplumber
+import pandas as pd
+import io
+
+st.set_page_config(page_title="PDF to Excel Converter", page_icon="📄", layout="centered")
+
+st.title("📄 PDF to Excel Converter")
+st.write("Upload your PDF file and download it as Excel in seconds!")
+
+uploaded_file = st.file_uploader("Upload PDF", type=["pdf"])
+
+if uploaded_file is not None:
+    all_tables = []
+    with pdfplumber.open(uploaded_file) as pdf:
+        for page in pdf.pages:
+            table = page.extract_table()
+            if table:
+                df = pd.DataFrame(table[1:], columns=table[0])
+                all_tables.append(df)
+
+    if all_tables:
+        final_df = pd.concat(all_tables, ignore_index=True)
+
+        st.subheader("Preview of Extracted Data")
+        st.dataframe(final_df.head(10)) # show first 10 rows
+
+        # Save Excel in memory
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+            final_df.to_excel(writer, index=False, sheet_name="Sheet1")
+        excel_data = output.getvalue()
+
+        st.download_button(
+            label="⬇️ Download Excel File",
+            data=excel_data,
+            file_name="converted.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    else:
+        st.error("❌ No tables found in this PDF.")
